@@ -14,7 +14,7 @@ call plug#begin('~/.vim/plugged')
     Plug 'junegunn/fzf.vim'                 " Vim integration for fzf
     Plug 'tpope/vim-fugitive'               " Git integration
     Plug 'tpope/vim-commentary'             " Commenting
-    Plug 'morhetz/gruvbox'                  " Colorscheme
+    Plug 'chriskempson/tomorrow-theme', { 'rtp': 'vim' } " Colorscheme
 call plug#end()
 
 " Install missing plugins on startup
@@ -45,6 +45,8 @@ set cursorline              " Highlight current line
 set ruler                   " Show cursor position
 set showcmd                 " Show command in bottom bar
 set splitbelow              " Open new splits below the current 
+set title
+set titlestring=%t
 
 " ------------------------------------
 "       INDENTATION
@@ -110,7 +112,7 @@ set listchars=tab:»\ ,trail:·,extends:›,precedes:‹ " Define visible symbol
 " ------------------------------------
 syntax on                                 " Enable syntax highlighting
 set background=dark                       " For dark themes
-colorscheme gruvbox                       " Colorscheme
+colorscheme Tomorrow-Night-Eighties       " Colorscheme
 set laststatus=2                          " Always show status line
 set statusline=%f\ %y\ %m%r%=%-14.(%l,%c%V%)\ %P  " Simple built-in statusline
 
