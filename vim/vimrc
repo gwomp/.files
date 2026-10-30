@@ -10,8 +10,6 @@ endif
 
 call plug#begin('~/.vim/plugged')
     Plug 'preservim/nerdtree'               " File system explorer
-    Plug 'junegunn/fzf'                     " Fuzzy finder (requires fzf installed)
-    Plug 'junegunn/fzf.vim'                 " Vim integration for fzf
     Plug 'tpope/vim-fugitive'               " Git integration
     Plug 'tpope/vim-commentary'             " Commenting
     Plug 'chriskempson/tomorrow-theme', { 'rtp': 'vim' } " Colorscheme
@@ -24,6 +22,9 @@ if has('vim_starting')
         \ endif
 endif
 
+" Before plugin maps. filetree-active.vim binds <leader>r.
+let mapleader=" "
+
 " Load plugin configs
 if isdirectory(expand('~/.vim/plugin_settings'))
   for f in split(glob('~/.vim/plugin_settings/*.vim'), '\n')
@@ -35,6 +36,8 @@ endif
 "       BASIC SETTINGS
 " ------------------------------------
 set nocompatible            " Use Vim defaults, not Vi
+filetype plugin indent on   " Per-language indent and ftplugins (omnifunc, etc.)
+silent! packadd! matchit    " % jumps if/endif, HTML tags (ships with Vim)
 set number                  " Show line numbers
 set relativenumber          " Relative line numbers
 set showmatch               " Highlight matching [{()}]
@@ -47,6 +50,9 @@ set showcmd                 " Show command in bottom bar
 set splitbelow              " Open new splits below the current 
 set title
 set titlestring=%t
+set ttimeout
+set ttimeoutlen=50          " Fast Esc; tmux escape-time is 10
+set timeoutlen=500
 
 " ------------------------------------
 "       INDENTATION
@@ -71,14 +77,13 @@ set hlsearch                " Highlight search results
 " ------------------------------------
 set path+=**                " Recursively search subdirectories when using :find or tab-completion
 set wildmenu                " Enables completion menu when searching
-set wildignore+=*/node_modules/*,*/.git/*,*/dist/* " Ignore common library directories
-let $FZF_DEFAULT_COMMAND = 'find . -type f -not -path "*/\.git/*" -not -path "*/node_modules/*"'
+set wildignore+=*/node_modules/*,*/.git/*,*/dist/*,*/vendor/* " Ignore common library directories
 
 " ------------------------------------
 "       SCROLLING & VIEW
 " ------------------------------------
 set scrolloff=10            " Keep 10 lines above/below cursor
-set signcolumn=yes          " Always show sign column
+set signcolumn=auto         " Gutter only when something puts a sign
 set wrap                    " Wrap long lines (optional)
 set linebreak               " Wrap at word boundaries
 
@@ -86,6 +91,7 @@ set linebreak               " Wrap at word boundaries
 "       FILE HANDLING
 " ------------------------------------
 set hidden                  " Allow switching buffers without saving
+set autoread                " Reload when the file changes on disk
 set noswapfile              " Don't use swap files
 set nobackup                " Don't create backup files
 set nowritebackup           " Don't keep backup on save
@@ -110,18 +116,29 @@ set listchars=tab:»\ ,trail:·,extends:›,precedes:‹ " Define visible symbol
 " ------------------------------------
 "       COLORSCHEME & UI
 " ------------------------------------
+if has('termguicolors')
+  set termguicolors                       " Truecolor inside tmux (Tc)
+endif
 syntax on                                 " Enable syntax highlighting
 set background=dark                       " For dark themes
 colorscheme Tomorrow-Night-Eighties       " Colorscheme
 set laststatus=2                          " Always show status line
-set statusline=%f\ %y\ %m%r%=%-14.(%l,%c%V%)\ %P  " Simple built-in statusline
+function! FiletreeGitHead() abort
+  return exists('*FugitiveHead') ? FugitiveHead() : ''
+endfunction
+set statusline=%f\ %y\ %{FiletreeGitHead()}\ %m%r%=%-14.(%l,%c%V%)\ %P
 
 " ------------------------------------
 "       KEY MAPPINGS
 " ------------------------------------
-let mapleader=" "                         " Set <Leader> to space
-
 nnoremap <leader>h :nohlsearch<CR>        " Clear search highlight
+nnoremap <leader>f :find<space>
+nnoremap <leader>/ :grep<space>
+nnoremap <leader>q :copen<CR>
+nnoremap ]q :cnext<CR>
+nnoremap [q :cprevious<CR>
+nnoremap <leader>gs :Git<CR>
+nnoremap <leader>gd :Gdiffsplit<CR>
 
 " Toggle line numbers
 nnoremap <leader>n :set number! relativenumber!<CR> " Toggle absolute/relative numbers
@@ -143,12 +160,24 @@ inoremap { {}<Left>
 "inoremap " ""<Left>
 inoremap ' ''<Left>
 
-nnoremap <C-n> :NERDTreeToggle<CR>
+" Preview markdown with glow (<leader>mp)
+augroup MarkdownGlowPreview
+  autocmd!
+  autocmd FileType markdown nnoremap <buffer> <leader>mp :!glow %<CR>
+augroup END
 
 " ------------------------------------
-"       STARTUP BEHAVIOR
+"       GREP / AUTOREAD
 " ------------------------------------
+if executable('rg')
+  set grepprg=rg\ --vimgrep\ --smart-case
+  set grepformat=%f:%l:%c:%m
+endif
 
+augroup AutoRead
+  autocmd!
+  autocmd FocusGained,BufEnter,CursorHold * if mode() !=# 'c' | checktime | endif
+augroup END
 
 " ------------------------------------
 "       WSL BEHAVIOR
