@@ -32,12 +32,14 @@ Vim has its **own tabline** (filename only). The tree’s **Active** list is the
 | Path | Role |
 |------|------|
 | `~/.files/tmux.conf` | Canonical tmux config (symlinked to `~/.tmux.conf`) |
+| `~/.files/bash/tmux-shell.sh` | Pane shell startup (symlinked to `~/.tmux/tmux-shell.sh`) |
+| `~/.files/bash/tmux-session.sh` | New WSL tab joins session `main` (symlinked to `~/.tmux/tmux-session.sh`) |
 | `~/.files/vim/vimrc` | Canonical vimrc (symlinked to `~/.vimrc`) |
 | `~/.files/vim/plugin_settings/` | NERDTree + tmux Active-sync (symlinked to `~/.vim/plugin_settings`) |
 | `~/.tmux/filetree/` | Sidebar tree, open-in-vim, Active list store |
 | `~/.tmux/ide/` | Git branch on the pane header, copy-to-Windows, scratch popup, keys pane, menus |
 
-`setup.sh` only links the three `.files` targets. The `~/.tmux/filetree` and `~/.tmux/ide` scripts must already be on the machine.
+`setup.sh` links those `.files` targets into `$HOME`. The `~/.tmux/filetree` and `~/.tmux/ide` scripts must already be on the machine.
 
 ## Requirements
 
@@ -95,10 +97,15 @@ Pane headers are a filled bar (`fill` in `pane-border-format`). `pane-border-lin
 
 | Role | Color |
 |------|--------|
-| Session name | `#99cc99` (orange `#f99157` while prefix is held) |
-| Current window, clock, keys header | `#f99157` |
-| Date, file tree header (active) | `#cc99cc` |
-| Content pane header (active) | `#66cccc` |
+| Status bar | `#393939` |
+| Session name | `#99cc99` pill (orange `#f99157` pill while prefix is held) |
+| Current window, clock | `#f99157` |
+| Keys header | orange text on `#393939` idle, `#f99157` fill when selected |
+| Date | `#cc99cc` |
+| File tree header | purple text on `#393939` idle, `#cc99cc` fill when selected |
+| Content pane header | `#66cccc` idle, `#f99157` when selected |
+| Dirty git branch | `#f2777a` chip on the selected content header |
+| Pane borders | `#66cccc`, `#f99157` on the selected pane |
 | Idle window titles | `#999999` |
 | TUI directories and key chords | `#6699cc` |
 | Background | `#2d2d2d` |
@@ -107,12 +114,15 @@ Pane headers are a filled bar (`fill` in `pane-border-format`). `pane-border-lin
 
 Prefix: **`Ctrl-b`**. Session name on the left turns orange while prefix is held. Reload: **`Ctrl-b r`**.
 
+A new Windows Terminal tab runs `~/.tmux/tmux-session.sh` from `~/.bashrc` and `exec`s `tmux new-session -A -s main`, so every tab is the same session. Inside tmux the line does nothing. `TMUX_SKIP=1` skips it for a raw shell. Panes then start through `tmux-shell.sh`: an aqua `❯`, or a red exit code and a red command name on the title after a failure.
+
 ### Windows
 
 - Numbered from 1, renumbered on close.
 - Automatic name: directory basename if the pane is a shell, else the command (`vim` stays `vim`).
 - Click a window to select, drag to reorder. Right-click the window name to rename.
-- `monitor-activity` is on and `visual-activity` is off. Activity, bell, and last-window styles match idle tabs. The custom status format still paints those flags, and idle windows often already have `window_activity_flag` set.
+- `monitor-activity` is on and `visual-activity` is off. Activity and last-window styles match idle tabs, because idle windows often already have `window_activity_flag` set. A bell in another window turns that tab red.
+- A dirty repo adds a red `*` on an idle window tab (dark `*` on the orange current tab).
 - **`Ctrl-b f`** find-window.
 - **`Ctrl-b L`** last window (`prefix l` is pane-right, not last-window).
 - **`Ctrl-b c`** new window in the current pane’s directory.
@@ -128,6 +138,7 @@ New windows get a file tree automatically.
 | `Ctrl-b %` | Split right, same directory |
 | `Ctrl-b z` | Zoom |
 | `Ctrl-b g` | Scratch shell popup (80%×70%, current directory) |
+| `Ctrl-b G` | Git status and recent commits for this pane |
 | Right-click pane | Stock tmux menu plus **Move Left / Move Right** (spatial, not `swap-pane -U/-D`) |
 
 Click a pane to focus. Drag a **border** to resize. Drag inside a pane starts copy-mode selection unless the program eats the mouse (vim does).
@@ -150,7 +161,7 @@ Killing the last non-tree pane closes the window (`pane-exited` → `maybe-close
 
 Left: session name. Middle: window list. Right: date and clock (`status-interval 1`).
 
-The git branch is on the content pane header, not the status bar. `~/.tmux/ide/git-status.sh` writes window option `@ide-git` (plain text, cached ~3s; a trailing `*` means dirty). `pane-border-format` appends it, and the header color applies. The script does **not** print to stdout (that used to dump `#[fg=…]branch` into a pane on window switch). Refresh is on config load, `after-select-window`, and `after-select-pane`.
+The git branch is on the content pane header, not the bottom status bar. `~/.tmux/ide/git-status.sh` writes pane option `@ide-git` from that pane's directory (plain text, cached ~3s per directory; a trailing `*` means dirty). The branch used to stop at 24 characters. It now keeps as many characters as the title has left after the command and folder, and ends with `…` when it does not fit. Resize refreshes that cut. A window-level value is removed so panes in different folders do not share one branch. `pane-border-format` appends it in the header colour. On the selected pane, a trailing `*` draws that word with a `#f2777a` background and dark text. It does not set `fill`, because that colour paints the whole title bar and would stay put when focus moves. Other panes keep the branch in the idle aqua bar. The script does **not** print to stdout (that used to dump `#[fg=…]branch` into a pane on window switch). Refresh is on config load, `after-select-window`, `after-select-pane`, `after-resize-pane`, and when a new pane's shell `cd`s. That shell is `bash --rcfile ~/.tmux/tmux-shell.sh`, which sources `~/.bashrc` and then starts the git update outside bash job control so `cd` does not print `Done`.
 
 ## File tree (tmux sidebar)
 
@@ -285,7 +296,7 @@ tmux tree is the session explorer (open files, `cd` the shell, Active list). NER
 
 | Script | Job |
 |--------|-----|
-| `git-status.sh` | Branch + dirty → `@ide-git` (stdout discarded) |
+| `git-status.sh` | Per-pane branch + dirty → pane `@ide-git` (stdout discarded) |
 | `copy-clip.sh` | tmux buffer + Windows clipboard |
 | `scratch.sh` | Popup shell |
 | `hotkey-pane.sh` / `hotkeys.sh` | Cheat sheet |

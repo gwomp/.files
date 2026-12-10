@@ -43,6 +43,14 @@ echo "Setting up dotfiles..."
 
 # tmux configuration
 create_symlink "$SCRIPT_DIR/tmux.conf" "$HOME/.tmux.conf"
+create_symlink "$SCRIPT_DIR/bash/tmux-shell.sh" "$HOME/.tmux/tmux-shell.sh"
+create_symlink "$SCRIPT_DIR/bash/tmux-session.sh" "$HOME/.tmux/tmux-session.sh"
+# One source line so a new WSL tab joins tmux. The logic stays in the symlink.
+tmux_session_marker='# tmux-session: .files'
+tmux_session_line='[ -f "$HOME/.tmux/tmux-session.sh" ] && . "$HOME/.tmux/tmux-session.sh"'
+if ! grep -qF "$tmux_session_marker" "$HOME/.bashrc"; then
+    printf '\n%s\n%s\n' "$tmux_session_marker" "$tmux_session_line" >> "$HOME/.bashrc"
+fi
 
 # vim configuration
 create_symlink "$SCRIPT_DIR/vim/vimrc" "$HOME/.vimrc"

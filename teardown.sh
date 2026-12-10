@@ -40,6 +40,11 @@ echo "Tearing down dotfiles..."
 
 # Remove tmux configuration symlink
 remove_symlink "$HOME/.tmux.conf"
+remove_symlink "$HOME/.tmux/tmux-shell.sh"
+remove_symlink "$HOME/.tmux/tmux-session.sh"
+if [ -f "$HOME/.bashrc" ]; then
+    sed -i '/# tmux-session: \.files/d;/\.tmux\/tmux-session\.sh/d' "$HOME/.bashrc"
+fi
 
 # Remove vim configuration symlink
 remove_symlink "$HOME/.vimrc"
