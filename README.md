@@ -47,6 +47,7 @@ Vim has its **own tabline** (filename only). The tree’s **Active** list is the
 - Vim 8.1+ (this box runs 9.1)
 - `git`, `curl` (vim-plug bootstrap)
 - Optional: `rg` (ripgrep) for `:grep`; `glow` for markdown preview; `clip.exe` (WSL) for clipboard
+- On WSL, `wsltop.exe` (winget `Adachi6k.wsltop`) for the full Windows, WSL, and Docker view. On Linux, `htop`. `setup.sh` installs the one that matches the machine.
 
 No Python. No extra tmux plugins (TPM is not loaded).
 
@@ -57,11 +58,17 @@ cd ~/.files
 ./setup.sh
 ```
 
-That backs up any existing `~/.tmux.conf`, `~/.vimrc`, and `~/.vim/plugin_settings` into `~/.files/.backups/`, then symlinks:
+If a path is already a symlink to the file in this repo, setup leaves it alone. Anything else in the way is moved into `~/.files/.backups/` (a file or a directory), then replaced:
 
 - `~/.tmux.conf` → `~/.files/tmux.conf`
+- `~/.tmux/tmux-shell.sh` → `~/.files/bash/tmux-shell.sh`
+- `~/.tmux/tmux-session.sh` → `~/.files/bash/tmux-session.sh`
 - `~/.vimrc` → `~/.files/vim/vimrc`
 - `~/.vim/plugin_settings` → `~/.files/vim/plugin_settings`
+
+It also appends two lines to `~/.bashrc` so a new terminal tab sources `tmux-session.sh`. Those lines are skipped when the marker is already there.
+
+It then installs the monitor for this machine. WSL is a kernel whose version string contains `microsoft`. There, setup installs [wsltop.exe](https://github.com/adachi6k/wsltop) with `winget.exe` when that command is missing. On Linux it installs `htop` with `apt-get`, `dnf`, or `pacman` (that step asks for sudo). A tool that is already on `PATH` is left as it is.
 
 First Vim start installs vim-plug (if missing) and the plugins. Reload tmux:
 
@@ -78,7 +85,7 @@ cd ~/.files
 ./teardown.sh
 ```
 
-Removes those three symlinks and restores the newest backup for each, if one exists.
+Removes those five symlinks and the two `~/.bashrc` lines. For each path it restores the newest backup that is a real previous file or directory. A backup that is only a symlink back into this repo is deleted and not restored. On WSL it uninstalls `wsltop.exe` with winget. On Linux it removes the `htop` package. It also deletes `~/.local/bin/wsltop` when that leftover Linux build is present. `~/.tmux/filetree`, `~/.tmux/ide`, and vim-plug stay where they are.
 
 ## Design constraints
 
@@ -114,7 +121,7 @@ Pane headers are a filled bar (`fill` in `pane-border-format`). `pane-border-lin
 
 Prefix: **`Ctrl-b`**. Session name on the left turns orange while prefix is held. Reload: **`Ctrl-b r`**.
 
-A new Windows Terminal tab runs `~/.tmux/tmux-session.sh` from `~/.bashrc` and `exec`s `tmux new-session -A -s main`, so every tab is the same session. Inside tmux the line does nothing. `TMUX_SKIP=1` skips it for a raw shell. Panes then start through `tmux-shell.sh`: an aqua `❯`, or a red exit code and a red command name on the title after a failure.
+A new terminal tab, on WSL or Linux, runs `~/.tmux/tmux-session.sh` from `~/.bashrc`. It `exec`s `tmux new-session -A -s main` when that session has no client attached. If `main` is already open in a terminal, the new tab stays a shell, so you can SSH and use tmux on the other machine. After `Ctrl-b d`, the next tab attaches again. Inside tmux the line does nothing. `TMUX_SKIP=1` skips it for a raw shell. Panes then start through `tmux-shell.sh`: an aqua `❯`, or a red exit code and a red command name on the title after a failure.
 
 ### Windows
 
@@ -139,6 +146,7 @@ New windows get a file tree automatically.
 | `Ctrl-b z` | Zoom |
 | `Ctrl-b g` | Scratch shell popup (80%×70%, current directory) |
 | `Ctrl-b G` | Git status and recent commits for this pane |
+| `Ctrl-b m` | Monitor popup (90%×85%). WSL runs `wsltop.exe --interactive`. Linux runs `htop`. Clicking a CPU, RAM, or GPU pill does the same |
 | Right-click pane | Stock tmux menu plus **Move Left / Move Right** (spatial, not `swap-pane -U/-D`) |
 
 Click a pane to focus. Drag a **border** to resize. Drag inside a pane starts copy-mode selection unless the program eats the mouse (vim does).
@@ -159,7 +167,9 @@ Killing the last non-tree pane closes the window (`pane-exited` → `maybe-close
 
 ### Status bar
 
-Left: session name. Middle: window list. Right: date and clock (`status-interval 1`).
+Left: session name. Middle: window list. Right: CPU, RAM, GPU, then date and clock (`status-interval 1`).
+
+The meters are pills, dark text on aqua, purple, and orange, with a gap of the status-bar colour between them. Click any pill to open the monitor popup. The date and clock are not part of that click. `bash/host-meters.sh` writes `@meter-cpu`, `@meter-ram`, and `@meter-gpu`, and the status line reads those. On WSL the CPU pill refreshes about once a second, the same pace as Task Manager. GPU is sampled beside that loop, about every 5 seconds, so a slow GPU query does not hold the CPU number back. On WSL, CPU is Task Manager’s figure: `Processor Information(_Total)\% Processor Time`, rounded to a whole percent. `wsltop.exe` uses Hyper-V partition time for its header, so that number will not match Task Manager or the pill. RAM is memory in use (total minus available), and GPU is the sum of 3D engines (capped at 100%). On Linux, CPU comes from `/proc/stat`, RAM from `/proc/meminfo`, and GPU from `nvidia-smi` or `gpu_busy_percent` when one of those exists. A missing reading shows `--`. `Ctrl-b m` opens the full process list.
 
 The git branch is on the content pane header, not the bottom status bar. `~/.tmux/ide/git-status.sh` writes pane option `@ide-git` from that pane's directory (plain text, cached ~3s per directory; a trailing `*` means dirty). The branch used to stop at 24 characters. It now keeps as many characters as the title has left after the command and folder, and ends with `…` when it does not fit. Resize refreshes that cut. A window-level value is removed so panes in different folders do not share one branch. `pane-border-format` appends it in the header colour. On the selected pane, a trailing `*` draws that word with a `#f2777a` background and dark text. It does not set `fill`, because that colour paints the whole title bar and would stay put when focus moves. Other panes keep the branch in the idle aqua bar. The script does **not** print to stdout (that used to dump `#[fg=…]branch` into a pane on window switch). Refresh is on config load, `after-select-window`, `after-select-pane`, `after-resize-pane`, and when a new pane's shell `cd`s. That shell is `bash --rcfile ~/.tmux/tmux-shell.sh`, which sources `~/.bashrc` and then starts the git update outside bash job control so `cd` does not print `Done`.
 
@@ -169,7 +179,7 @@ Toggle collapse: click **`◀`** on the **toolbar**, or **`Ctrl-b Tab`**, or `q`
 
 Dragging the splitter shut also collapses (keys pane hides). Dragging it wide again restores the tree and keys.
 
-The tree is a bash TUI in a pane (`browse.sh`): alt screen, SGR mouse. Path stays in the unclickable pane-border header. Row 1 is a **toolbar** on the left (away from the split, which tmux 3.4 treats as resize): **`↑`** up, **`▾`/`▸`** expand or collapse all folders, **`◀`** collapse the sidebar. Then a **`/`** filter field (click or press `/`; Esc clears). A grey `────` hairline is row 2 (no scrollbar on those rows). Overlay scrollbar is on the list below, in the last interior column (the true last cell stays empty so tmux’s border pipes do not flicker). Click or drag the magenta thumb — or the empty cell against the split — to scroll.
+The tree follows the focused shell's directory. A `cd` or a focus change wakes it, and it relists only when that path is different, so it does not walk the disk on a timer. Vim and the keys pane do not move it. The tree is a bash TUI in a pane (`browse.sh`): alt screen, SGR mouse. Path stays in the unclickable pane-border header. Row 1 is a **toolbar** on the left (away from the split, which tmux 3.4 treats as resize): **`↑`** up, **`▾`/`▸`** expand or collapse all folders, **`◀`** collapse the sidebar. Then a **`/`** filter field (click or press `/`; Esc clears). A grey `────` hairline is row 2 (no scrollbar on those rows). Overlay scrollbar is on the list below, in the last interior column (the true last cell stays empty so tmux’s border pipes do not flicker). Click or drag the magenta thumb — or the empty cell against the split — to scroll.
 
 ### Keys in the tree
 
@@ -177,7 +187,7 @@ The tree is a bash TUI in a pane (`browse.sh`): alt screen, SGR mouse. Path stay
 |-----|--------|
 | `j` `k` | Move |
 | `h` `l` | Collapse / expand folder (or Active header) |
-| Enter | File: open in vim. Folder: `cd` the main shell |
+| Enter | File: open in vim. Folder: `cd` the focused shell |
 | Click | Select. Toolbar **`↑`** up, **`/`** filter, **`▾`/`▸`** expand/collapse all folders, **`◀`** rail. Drag the magenta bar (list rows only) to scroll. Folders still toggle. Active files open. Directory files do **not** open on click |
 | `/` | Filter |
 | `.` | Hidden files |
