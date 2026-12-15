@@ -70,6 +70,8 @@ It also appends two lines to `~/.bashrc` so a new terminal tab sources `tmux-ses
 
 It then installs the monitor for this machine. WSL is a kernel whose version string contains `microsoft`. There, setup installs [wsltop.exe](https://github.com/adachi6k/wsltop) with `winget.exe` when that command is missing. On Linux it installs `htop` with `apt-get`, `dnf`, or `pacman` (that step asks for sudo). A tool that is already on `PATH` is left as it is.
 
+On WSL, setup also turns off new Zone.Identifier streams for the current Windows user. That is `SaveZoneInformation` = `1` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Policies\Attachments`. The value is written only when it is missing or not already `1`. If Windows denies the write, setup asks for an administrator prompt and applies it to the logged-on user's hive by SID. A later run sees `1` and does not prompt. Files that already have the stream stay where they are. Linux skips this step. Teardown does not put the marking back.
+
 First Vim start installs vim-plug (if missing) and the plugins. Reload tmux:
 
 ```bash
