@@ -30,29 +30,22 @@ function Get-RamKb {
     return @([string]$used, [string]$total)
 }
 
-function Start-GpuSample {
-    $ps = [powershell]::Create()
-    [void]$ps.AddScript({
-        $ErrorActionPreference = "SilentlyContinue"
-        $sum = $null
-        try {
-            $gpu = Get-Counter "\GPU Engine(*)\Utilization Percentage" -ErrorAction Stop
-            $sum = ($gpu.CounterSamples | Where-Object { $_.InstanceName -match "engtype_3d" } | Measure-Object -Property CookedValue -Sum).Sum
-        } catch { }
-        if ($null -eq $sum) { return "--" }
-        if ($sum -gt 100) { $sum = 100 }
-        if ($sum -lt 0) { $sum = 0 }
-        return [string][math]::Round($sum, 0, [MidpointRounding]::AwayFromZero)
-    })
-    return @{ Ps = $ps; Handle = $ps.BeginInvoke() }
+function Read-Gpu {
+    $sum = $null
+    try {
+        $gpu = Get-Counter "\GPU Engine(*)\Utilization Percentage" -ErrorAction Stop
+        $sum = ($gpu.CounterSamples | Where-Object { $_.InstanceName -match "engtype_3d" } | Measure-Object -Property CookedValue -Sum).Sum
+    } catch { }
+    if ($null -eq $sum) { return "--" }
+    if ($sum -gt 100) { $sum = 100 }
+    if ($sum -lt 0) { $sum = 0 }
+    return [string][math]::Round($sum, 0, [MidpointRounding]::AwayFromZero)
 }
 
 $stdout = [Console]::OpenStandardOutput()
 $previous = $null
 $gpuText = "--"
 $nextGpu = [datetime]::MinValue
-$gpuPs = $null
-$gpuHandle = $null
 
 while ($true) {
     $tick = [Diagnostics.Stopwatch]::StartNew()
@@ -71,26 +64,16 @@ while ($true) {
     $previous = $sample
     $ram = Get-RamKb
 
-    if ($null -ne $gpuHandle -and $gpuHandle.IsCompleted) {
-        $result = @($gpuPs.EndInvoke($gpuHandle))
-        if ($result.Count -gt 0 -and $result[-1]) { $gpuText = [string]$result[-1] }
-        $gpuPs.Dispose()
-        $gpuPs = $null
-        $gpuHandle = $null
-        $nextGpu = [datetime]::UtcNow.AddSeconds(5)
-    }
-    if ($null -eq $gpuHandle -and [datetime]::UtcNow -ge $nextGpu) {
-        try {
-            $started = Start-GpuSample
-            $gpuPs = $started.Ps
-            $gpuHandle = $started.Handle
-        } catch { }
-    }
-
+    # Publish CPU and RAM before the GPU query. That counter can sit for
+    # several seconds, and doing it first left the pills stuck at "--".
     $line = "{0} {1} {2} {3}`n" -f $cpuText, $ram[0], $ram[1], $gpuText
     $bytes = [Text.Encoding]::ASCII.GetBytes($line)
     $stdout.Write($bytes, 0, $bytes.Length)
     $stdout.Flush()
+    if ($cpuText -ne "--" -and [datetime]::UtcNow -ge $nextGpu) {
+        $gpuText = Read-Gpu
+        $nextGpu = [datetime]::UtcNow.AddSeconds(5)
+    }
     $remaining = 1000 - $tick.ElapsedMilliseconds
     if ($remaining -gt 20) { Start-Sleep -Milliseconds $remaining }
 }

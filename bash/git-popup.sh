@@ -9,7 +9,7 @@ if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 fi
 
 # shellcheck disable=SC1091
-source /home/cungaro/.files/tmux/colors/Tomorrow-Night-Eighties.sh
+source $HOME/.files/tmux/colors/Tomorrow-Night-Eighties.sh
 
 printf '%b\n' "${C_HEAD}status${C_RESET}"
 git status -sb

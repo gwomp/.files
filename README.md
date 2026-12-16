@@ -36,10 +36,10 @@ Vim has its **own tabline** (filename only). The tree’s **Active** list is the
 | `~/.files/bash/tmux-session.sh` | New WSL tab joins session `main` (symlinked to `~/.tmux/tmux-session.sh`) |
 | `~/.files/vim/vimrc` | Canonical vimrc (symlinked to `~/.vimrc`) |
 | `~/.files/vim/plugin_settings/` | NERDTree + tmux Active-sync (symlinked to `~/.vim/plugin_settings`) |
-| `~/.tmux/filetree/` | Sidebar tree, open-in-vim, Active list store |
-| `~/.tmux/ide/` | Git branch on the pane header, copy-to-Windows, scratch popup, keys pane, menus |
+| `~/.files/tmux/filetree/` | Sidebar tree, open-in-vim, Active list store (symlinked to `~/.tmux/filetree`) |
+| `~/.files/tmux/ide/` | Git branch on the pane header, copy-to-Windows, scratch popup, keys pane, menus (symlinked to `~/.tmux/ide`) |
 
-`setup.sh` links those `.files` targets into `$HOME`. The `~/.tmux/filetree` and `~/.tmux/ide` scripts must already be on the machine.
+`setup.sh` links those `.files` targets into `$HOME`.
 
 ## Requirements
 
@@ -63,6 +63,8 @@ If a path is already a symlink to the file in this repo, setup leaves it alone. 
 - `~/.tmux.conf` → `~/.files/tmux.conf`
 - `~/.tmux/tmux-shell.sh` → `~/.files/bash/tmux-shell.sh`
 - `~/.tmux/tmux-session.sh` → `~/.files/bash/tmux-session.sh`
+- `~/.tmux/filetree` → `~/.files/tmux/filetree`
+- `~/.tmux/ide` → `~/.files/tmux/ide`
 - `~/.vimrc` → `~/.files/vim/vimrc`
 - `~/.vim/plugin_settings` → `~/.files/vim/plugin_settings`
 
@@ -87,7 +89,7 @@ cd ~/.files
 ./teardown.sh
 ```
 
-Removes those five symlinks and the two `~/.bashrc` lines. For each path it restores the newest backup that is a real previous file or directory. A backup that is only a symlink back into this repo is deleted and not restored. On WSL it uninstalls `wsltop.exe` with winget. On Linux it removes the `htop` package. It also deletes `~/.local/bin/wsltop` when that leftover Linux build is present. `~/.tmux/filetree`, `~/.tmux/ide`, and vim-plug stay where they are.
+Removes those symlinks, including `~/.tmux/filetree` and `~/.tmux/ide`, and the two `~/.bashrc` lines. For each path it restores the newest backup that is a real previous file or directory. A backup that is only a symlink back into this repo is deleted and not restored. On WSL it uninstalls `wsltop.exe` with winget. On Linux it removes the `htop` package. It also deletes `~/.local/bin/wsltop` and `~/.local/bin/wsltop.exe` when those links are present. vim-plug stays where it is.
 
 ## Design constraints
 
@@ -323,4 +325,4 @@ tmux tree is the session explorer (open files, `cd` the shell, Active list). NER
 | `hotkeys.sh` | Respawn the keys pane |
 | `vimrc` / `plugin_settings` | `:source $MYVIMRC` or restart vim |
 
-Hardcoded paths in `tmux.conf` and the scripts are `/home/cungaro/...`. If this config moves to another user, those strings have to change.
+Paths in `tmux.conf` use `$HOME`, so the same file works for another user after `setup.sh`.

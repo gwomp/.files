@@ -115,16 +115,18 @@ update_once() {
 
 # WSL keeps one PowerShell process and publishes about once a second.
 run_wsl_stream() {
-    local dir ps1
+    local dir ps1 cpu used total gpu
     dir=$(cd "$(dirname "$0")" && pwd)
     ps1="$dir/host-meters-wsl.ps1"
-    exec 3< <(powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$ps1")
-    wsl_meter_pid=$!
-    trap 'kill "$wsl_meter_pid" 2>/dev/null || true; rm -rf "$lock"' EXIT
-    local cpu used total gpu
-    while IFS= read -r cpu used total gpu <&3; do
-        [[ "$cpu" == "--" ]] && continue
-        publish_meters "$cpu" "$used" "$total" "$gpu" || true
+    # Restart the sampler if PowerShell exits. A nested runspace used to stall
+    # the pipe, which left the pills at "--".
+    while true; do
+        powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$ps1" \
+            | while read -r cpu used total gpu; do
+                [[ "$cpu" == "--" ]] && continue
+                publish_meters "$cpu" "$used" "$total" "$gpu" || true
+            done
+        sleep 1
     done
 }
 

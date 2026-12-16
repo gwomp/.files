@@ -75,6 +75,8 @@ echo "Tearing down dotfiles..."
 remove_symlink "$HOME/.tmux.conf"
 remove_symlink "$HOME/.tmux/tmux-shell.sh"
 remove_symlink "$HOME/.tmux/tmux-session.sh"
+remove_symlink "$HOME/.tmux/filetree"
+remove_symlink "$HOME/.tmux/ide"
 if [ -f "$HOME/.bashrc" ]; then
     sed -i '/# tmux-session: \.files/d;/\.tmux\/tmux-session\.sh/d' "$HOME/.bashrc"
 fi

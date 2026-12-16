@@ -159,6 +159,8 @@ echo "Setting up dotfiles..."
 create_symlink "$SCRIPT_DIR/tmux.conf" "$HOME/.tmux.conf"
 create_symlink "$SCRIPT_DIR/bash/tmux-shell.sh" "$HOME/.tmux/tmux-shell.sh"
 create_symlink "$SCRIPT_DIR/bash/tmux-session.sh" "$HOME/.tmux/tmux-session.sh"
+create_symlink "$SCRIPT_DIR/tmux/filetree" "$HOME/.tmux/filetree"
+create_symlink "$SCRIPT_DIR/tmux/ide" "$HOME/.tmux/ide"
 # One source line so a new terminal tab can join tmux. The logic stays in the symlink.
 tmux_session_marker='# tmux-session: .files'
 tmux_session_line='[ -f "$HOME/.tmux/tmux-session.sh" ] && . "$HOME/.tmux/tmux-session.sh"'

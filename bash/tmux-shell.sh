@@ -23,7 +23,7 @@ _tmux_git_prompt() {
   fi
   [[ ${PWD-} == "${_tmux_git_pwd-}" ]] && return 0
   _tmux_git_pwd=$PWD
-  ( /home/cungaro/.tmux/ide/git-status.sh >/dev/null 2>&1 & )
+  ( $HOME/.tmux/ide/git-status.sh >/dev/null 2>&1 & )
 }
 
 if [[ -n ${TMUX-} ]]; then
